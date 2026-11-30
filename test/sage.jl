@@ -284,6 +284,22 @@ function test_optimizer_equality_max(x, y, T, solver)
     @test objective_value(model) ≈ 1 rtol = 1e-3
 end
 
+function test_optimizer_explicit_multipliers(x, y, T, solver)
+    model = Model(() -> PolyJuMP.SAGE.Optimizer{T}(solver))
+    @variable(model, a)
+    @objective(model, Min, a^2)
+    @constraint(model, con, a^2 >= 1)
+    @constraint(model, a + 2 >= 0)
+    @constraint(model, a^2 == 1)
+    # The product of the multiplier of `con` with `a^2 - 1` has degree 4 so
+    # the multipliers of the other constraints, whose product has degree 2,
+    # are not given in the domain of `PolyJuMP.nonnegativity_constraint`
+    MOI.set(model, PolyJuMP.MultiplierMaxdegree(), con, 2)
+    optimize!(model)
+    @test termination_status(model) == MOI.OPTIMAL
+    @test objective_bound(model) ≈ 1 rtol = 1e-3
+end
+
 import ECOS
 const SOLVERS =
     [optimizer_with_attributes(ECOS.Optimizer, MOI.Silent() => true)]

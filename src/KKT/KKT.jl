@@ -59,7 +59,7 @@ function MOI.get(model::Optimizer, attr::MOI.RawOptimizerAttribute)
     return getfield(model.options, Symbol(attr.name))
 end
 
-function PolyJuMP._invalidate!(model::Optimizer)
+function PolyJuMP.invalidate!(model::Optimizer)
     empty!(model.solutions)
     model.solve_time = NaN
     model.termination_status = MOI.OPTIMIZE_NOT_CALLED

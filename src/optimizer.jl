@@ -9,17 +9,21 @@ Subtypes should be mutable structs with the fields
 model::PolyJuMP.Model{T}
 solve_time::Float64
 ```
-and implement [`_invalidate!`](@ref) and [`_optimize!`](@ref).
+and implement [`invalidate!`](@ref) and [`_optimize!`](@ref).
 """
 abstract type AbstractPolynomialOptimizer{T} <: MOI.AbstractOptimizer end
 
 """
-    _invalidate!(model::AbstractPolynomialOptimizer)
+    invalidate!(model::AbstractPolynomialOptimizer)
 
-Invalidate the result of previous calls to `MOI.optimize!`; called when the
-polynomial optimization problem is modified.
+Discard results from previous calls to `MOI.optimize!`. Call this after
+changing an optimizer attribute that affects the solution or relaxation.
+PolyJuMP also calls this when the polynomial optimization problem changes.
 """
-function _invalidate! end
+function invalidate! end
+
+# Preserve methods defined by optimizers using the original extension hook.
+const _invalidate! = invalidate!
 
 """
     _optimize!(model::AbstractPolynomialOptimizer)
@@ -33,7 +37,7 @@ MOI.is_empty(model::AbstractPolynomialOptimizer) = MOI.is_empty(model.model)
 
 function MOI.empty!(model::AbstractPolynomialOptimizer)
     MOI.empty!(model.model)
-    _invalidate!(model)
+    invalidate!(model)
     return
 end
 
@@ -50,7 +54,7 @@ function MOI.set(
     value,
 )
     MOI.set(model.model, attr, value)
-    _invalidate!(model)
+    invalidate!(model)
     return
 end
 
@@ -69,7 +73,7 @@ function MOI.is_valid(model::AbstractPolynomialOptimizer, i::MOI.Index)
 end
 
 function MOI.add_variable(model::AbstractPolynomialOptimizer)
-    _invalidate!(model)
+    invalidate!(model)
     return MOI.add_variable(model.model)
 end
 
@@ -114,7 +118,7 @@ function MOI.add_constraint(
     set::MOI.AbstractSet,
 )
     ci = MOI.add_constraint(model.model, func, set)
-    _invalidate!(model)
+    invalidate!(model)
     return ci
 end
 
@@ -226,7 +230,7 @@ inequalities are not supported by `model`.
 """
 matrix_nonnegativity_cone(::AbstractPolynomialOptimizer) = nothing
 
-function _invalidate!(model::AbstractRelaxationOptimizer)
+function invalidate!(model::AbstractRelaxationOptimizer)
     model.relaxation = nothing
     empty!(model.solutions)
     model.solve_time = NaN
@@ -258,7 +262,7 @@ function recover_solutions end
 function MOI.empty!(model::AbstractRelaxationOptimizer)
     MOI.empty!(model.model)
     empty!(model.multiplier_maxdegree)
-    _invalidate!(model)
+    invalidate!(model)
     return
 end
 
@@ -286,7 +290,7 @@ function MOI.set(
 ) where {T}
     MOI.throw_if_not_valid(model, ci)
     model.multiplier_maxdegree[ci] = degree
-    _invalidate!(model)
+    invalidate!(model)
     return
 end
 
